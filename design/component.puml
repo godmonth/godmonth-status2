@@ -12,13 +12,13 @@ component "executor-core\nOrderExecutor / DefaultOrderExecutor" as executor
 
 ' 第三层：推进与迁移
 component "advancer-core\nStatusAdvancer / AdvancedResult\nNextOperation（ADVANCE / PAUSE / ASYNC_ADVANCE）" as advancer
-component "transitor-tx\nTxStatusTransitor / TxStatusTransitorImpl\nTriggerBehavior / TransitionCallback / StatusEntry / Merger\n事务内：写状态 → TransitionCallback → merge" as transitorTx
+component "transitor-tx\nTxStatusTransitor / TxStatusTransitorImpl\nTriggerBehavior / TransitionCallback / StatusEntry / Merger / TransitionRecord\n事务内：写状态 → TransitionCallback → merge → 保存跃迁记录（可选）" as transitorTx
 component "merger-jpa\nEntityManagerMergerImpl" as mergerJpa
 
 ' 第四层：基础
 component "transitor-core\nStatusTransitor / SimpleStatusTransitor" as transitorCore
 component "analysis\nModelAnalysis / AnnotationBeanModelAnalysis\nStateMachineAnalysis / AnnotationField" as analysis
-component "annotations\n@Status / @Advancer / @Entry / @ModelBinding\n@StatusBinding / @InstructionBinding" as annotations
+component "annotations\n@Status / @Advancer / @Entry / @ModelBinding\n@StatusBinding / @InstructionBinding\nTypeRefProvider" as annotations
 
 ' 装配
 builder .down.> executor : 组装 DefaultOrderExecutor

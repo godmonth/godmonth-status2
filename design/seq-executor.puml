@@ -13,6 +13,7 @@ participant "TxStatusTransitorImpl" as Tx
 participant "StatusTransitor\n（SimpleStatusTransitor）" as ST
 participant "TransitionCallback\n（业务实现）" as CB
 participant "Merger" as Merger
+participant "Merger<TransitionRecord>\n（业务实现，可选）" as RecordMerger
 participant "StatusEntry\n（业务实现）" as Entry
 participant "线程池" as Pool
 
@@ -60,6 +61,9 @@ loop 直到 break
     end
     Tx -> Merger : mergeInTx(model)
     Merger --> Tx : mergedModel
+    opt 配置了 transitionRecordMerger
+      Tx -> RecordMerger : mergeInTx(TransitionRecord{typeRef, modelId, previousStatus, nextStatus, createTime})\n适配成业务实体并保存，抛异常时跃迁一起回滚
+    end
   end
   Tx -> MA : getStatus(mergedModel)
   loop 新状态绑定的每个 StatusEntry（按 @Entry.order）
