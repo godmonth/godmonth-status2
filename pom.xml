@@ -47,9 +47,9 @@
         </license>
     </licenses>
     <scm>
-        <connection>scm:git:git@github.com:godmonth/godmonth-status2.git</connection>
-        <developerConnection>scm:git:git@github.com:godmonth/godmonth-status2.git</developerConnection>
-        <url>https://github.com/godmonth/godmonth-status</url>
+        <connection>scm:git:https://github.com/godmonth/godmonth-status2.git</connection>
+        <developerConnection>scm:git:https://github.com/godmonth/godmonth-status2.git</developerConnection>
+        <url>https://github.com/godmonth/godmonth-status2</url>
         <tag>HEAD</tag>
     </scm>
     <build>
