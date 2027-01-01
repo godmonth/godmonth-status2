@@ -30,6 +30,8 @@ public class SampleTransitionLog {
 
     private String previousStatus;
 
+    private String triggerName;
+
     private String nextStatus;
 
     private String remark;

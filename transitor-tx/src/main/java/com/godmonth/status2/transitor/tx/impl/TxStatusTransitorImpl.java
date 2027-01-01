@@ -24,6 +24,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 
 @Slf4j
@@ -100,7 +101,7 @@ public class TxStatusTransitorImpl<MODEL, STATUS, TRIGGER>
             }
             MODEL mergedModelInTx = modelMerger.mergeInTx(model);
             if (transitionRecordMerger != null) {
-                transitionRecordMerger.mergeInTx(createTransitionRecord(mergedModelInTx, previousStatus, nextStatus, triggerBehavior.getRemark()));
+                transitionRecordMerger.mergeInTx(createTransitionRecord(mergedModelInTx, previousStatus, nextStatus, triggerBehavior));
             }
             return new TransitedResult(mergedModelInTx, accessory);
         });
@@ -122,16 +123,16 @@ public class TxStatusTransitorImpl<MODEL, STATUS, TRIGGER>
     /**
      * @param mergedModel merge之后的模型，首次入库的模型此时才有id
      */
-    private TransitionRecord createTransitionRecord(MODEL mergedModel, STATUS previousStatus, STATUS nextStatus, String remark) {
+    private TransitionRecord createTransitionRecord(MODEL mergedModel, STATUS previousStatus, STATUS nextStatus, TriggerBehavior<TRIGGER, MODEL> triggerBehavior) {
         Validate.notNull(modelIdFunction, "modelIdFunction is required when transitionRecordMerger is set");
         Object modelId = modelIdFunction.apply(mergedModel);
         Validate.notNull(modelId, "modelId is null");
         String typeRef = mergedModel instanceof TypeRefProvider provider ? provider.getTypeRef() : modelAnalysis.getModelClass().getName();
-        return new TransitionRecord(typeRef, modelId.toString(), statusToString(previousStatus), statusToString(nextStatus), remark, Instant.now());
+        return new TransitionRecord(typeRef, modelId.toString(), asString(previousStatus), asString(triggerBehavior.getTrigger()), asString(nextStatus), triggerBehavior.getRemark(), Instant.now());
     }
 
-    private static String statusToString(Object status) {
-        return status instanceof Enum<?> statusEnum ? statusEnum.name() : status.toString();
+    private static String asString(Object value) {
+        return value instanceof Enum<?> enumValue ? enumValue.name() : Objects.toString(value, null);
     }
 
     protected void afterChange(TransitedResult<MODEL, Object> transitedResult) {

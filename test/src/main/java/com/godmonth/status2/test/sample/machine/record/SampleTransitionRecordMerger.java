@@ -24,6 +24,7 @@ public class SampleTransitionRecordMerger implements Merger<TransitionRecord> {
         log.setTypeRef(record.typeRef());
         log.setModelId(record.modelId());
         log.setPreviousStatus(record.previousStatus());
+        log.setTriggerName(record.triggerName());
         log.setNextStatus(record.nextStatus());
         log.setRemark(record.remark());
         log.setCreateTime(record.createTime());

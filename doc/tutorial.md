@@ -50,7 +50,7 @@ flowchart LR
 |---|---|---|
 | 查询下游结果、调用外部接口 | `Advancer.advance` | 在事务外，不长时间占用数据库事务；失败了下次推进重来 |
 | 写与这次跃迁绑定的业务数据（金额、时间、关联单据） | `TransitionCallback` | 与状态在同一个事务里，一起提交或回滚 |
-| 记录每次跃迁的前后状态 | `Merger<TransitionRecord>`（见 4.11） | 与状态在同一个事务里，对所有跃迁统一生效，不用每个 Advancer 各写一遍 |
+| 记录每次跃迁的触发器和前后状态 | `Merger<TransitionRecord>`（见 4.11） | 与状态在同一个事务里，对所有跃迁统一生效，不用每个 Advancer 各写一遍 |
 | 发通知、触发其他订单推进 | `StatusEntry` | 跃迁事务结束后执行，不影响跃迁本身；只执行一次，失败不会重来 |
 | 绕过框架直接改状态字段并保存 | 不要这样做 | 绕过了 JSON 定义和跃迁事务 |
 
@@ -586,6 +586,7 @@ public void patrol() {
 | `typeRef` | `String` | 对象类型。模型实现了 `TypeRefProvider` 就取 `getTypeRef()`，否则取模型类的全名 |
 | `modelId` | `String` | 模型的 JPA 主键，merge 之后取，首次入库的模型也有值 |
 | `previousStatus` | `String` | 跃迁前状态，枚举取 `name()` |
+| `triggerName` | `String` | 触发器，枚举取 `name()` |
 | `nextStatus` | `String` | 跃迁后状态，枚举取 `name()` |
 | `remark` | `String` | 备注，取自 `TriggerBehavior` 的 `remark`，没填时为 `null` |
 | `createTime` | `Instant` | 创建时间 |
@@ -605,6 +606,7 @@ public class TransitionRecordMerger implements Merger<TransitionRecord> {
         log.setTypeRef(record.typeRef());
         log.setModelId(record.modelId());
         log.setPreviousStatus(record.previousStatus());
+        log.setTriggerName(record.triggerName());
         log.setNextStatus(record.nextStatus());
         log.setRemark(record.remark());
         log.setCreateTime(record.createTime());

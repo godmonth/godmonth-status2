@@ -44,7 +44,7 @@ public class TransitionRecordMergerTest {
 
         Assertions.assertEquals(1, records.size());
         TransitionRecord record = records.get(0);
-        Assertions.assertEquals(new TransitionRecord(SampleModel.class.getName(), "7", "CREATED", "PAID", null, record.createTime()), record);
+        Assertions.assertEquals(new TransitionRecord(SampleModel.class.getName(), "7", "CREATED", "PAY", "PAID", null, record.createTime()), record);
         Assertions.assertFalse(record.createTime().isBefore(start));
     }
 

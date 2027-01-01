@@ -67,6 +67,7 @@ package "transitor-tx" {
     typeRef : String
     modelId : String
     previousStatus : String
+    triggerName : String
     nextStatus : String
     remark : String
     createTime : Instant
