@@ -8,8 +8,10 @@ import com.godmonth.status2.builder.transitor.JsonDefinitionBuilder;
 import com.godmonth.status2.executor.impl.DefaultOrderExecutor;
 import com.godmonth.status2.executor.intf.OrderExecutor;
 import com.godmonth.status2.transitor.core.impl.SimpleStatusTransitor;
+import com.godmonth.status2.transitor.tx.impl.Merger;
 import com.godmonth.status2.transitor.tx.impl.TxStatusTransitorImpl;
 import com.godmonth.status2.transitor.tx.intf.StatusEntry;
+import com.godmonth.status2.transitor.tx.intf.TransitionRecord;
 import com.godmonth.status2.transitor.tx.intf.TxStatusTransitor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -27,6 +29,7 @@ import org.springframework.context.ApplicationContextAware;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
+import org.springframework.orm.jpa.SharedEntityManagerCreator;
 import org.springframework.transaction.support.TransactionOperations;
 
 import jakarta.persistence.EntityManager;
@@ -79,7 +82,8 @@ public class OrderExecutorFactoryBean implements FactoryBean<OrderExecutor>, App
                 entityManager = (EntityManager) bean;
             } else if (bean instanceof EntityManagerFactory) {
                 EntityManagerFactory entityManagerFactory = (EntityManagerFactory) bean;
-                entityManager = entityManagerFactory.createEntityManager();
+                //不能用entityManagerFactory.createEntityManager(),它不加入spring事务,模型是游离对象时merge的结果不会写入数据库,而且不是线程安全的
+                entityManager = SharedEntityManagerCreator.createSharedEntityManager(entityManagerFactory);
             }
         } else {
             entityManager = applicationContext.getBean(EntityManager.class);
@@ -91,6 +95,12 @@ public class OrderExecutorFactoryBean implements FactoryBean<OrderExecutor>, App
             transactionOperations = (TransactionOperations) applicationContext.getBean(transactionOperationsRef);
         } else {
             transactionOperations = applicationContext.getBean(TransactionOperations.class);
+        }
+
+        final String transitionRecordMergerRef = (String) annotationAttributes.get("transitionRecordMergerRef");
+        Merger<TransitionRecord> transitionRecordMerger = null;
+        if (StringUtils.isNotBlank(transitionRecordMergerRef)) {
+            transitionRecordMerger = (Merger<TransitionRecord>) applicationContext.getBean(transitionRecordMergerRef);
         }
 
         final String threadPoolRef = (String) annotationAttributes.get("threadPoolRef");
@@ -114,7 +124,7 @@ public class OrderExecutorFactoryBean implements FactoryBean<OrderExecutor>, App
         final Resource stateMachineDefinitionResource = resourceLoader.getResource(stateMachineDefinitionResourceStr);
         TxStatusTransitor txStatusTransitor = null;
         try {
-            txStatusTransitor = txStatusTransitor(applicationContext.getAutowireCapableBeanFactory(), entityManager, transactionOperations, stateMachineAnalysis, stateMachineDefinitionResource, entryPackages);
+            txStatusTransitor = txStatusTransitor(applicationContext.getAutowireCapableBeanFactory(), entityManager, transactionOperations, stateMachineAnalysis, stateMachineDefinitionResource, entryPackages, transitionRecordMerger);
         } catch (IOException | ClassNotFoundException e) {
             throw new ContextedRuntimeException(e);
         }
@@ -158,11 +168,12 @@ public class OrderExecutorFactoryBean implements FactoryBean<OrderExecutor>, App
      * @throws IOException
      * @throws ClassNotFoundException
      */
-    private TxStatusTransitor txStatusTransitor(AutowireCapableBeanFactory beanFactory, EntityManager entityManager, TransactionOperations transactionOperations, StateMachineAnalysis analysis, Resource configResource, Set<String> entryPackages) throws IOException, ClassNotFoundException {
+    private TxStatusTransitor txStatusTransitor(AutowireCapableBeanFactory beanFactory, EntityManager entityManager, TransactionOperations transactionOperations, StateMachineAnalysis analysis, Resource configResource, Set<String> entryPackages, Merger<TransitionRecord> transitionRecordMerger) throws IOException, ClassNotFoundException {
         Function function = JsonDefinitionBuilder.builder().resource(configResource).statusClass(analysis.getModelAnalysis().getStatusClass()).triggerClass(analysis.getModelAnalysis().getTriggerClass()).build();
         final SimpleStatusTransitor simpleStatusTransitor = new SimpleStatusTransitor(function);
         List<Pair<Object, StatusEntry>> statusEntryList = StatusEntryBindingListBuilder.builder().classLoader(classLoader).autowireCapableBeanFactory(beanFactory).packageNames(entryPackages).bindingKeyFunction(analysis.getBindingKeyFunction()).build();
         logger.trace("model:{},statusEntryList:{}", analysis.getModelAnalysis().getModelClass().getName(), statusEntryList);
-        return TxStatusTransitorImpl.builder().modelMerger(entityManager::merge).transactionOperations(transactionOperations).modelAnalysis(analysis.getModelAnalysis()).statusTransitor(simpleStatusTransitor).statusEntryBindList(statusEntryList).build();
+        Function<Object, Object> modelIdFunction = model -> entityManager.getEntityManagerFactory().getPersistenceUnitUtil().getIdentifier(model);
+        return TxStatusTransitorImpl.builder().modelMerger(entityManager::merge).transitionRecordMerger(transitionRecordMerger).modelIdFunction(modelIdFunction).transactionOperations(transactionOperations).modelAnalysis(analysis.getModelAnalysis()).statusTransitor(simpleStatusTransitor).statusEntryBindList(statusEntryList).build();
     }
 }

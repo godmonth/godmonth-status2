@@ -20,6 +20,6 @@ public class DeliveryAdvancer implements StatusAdvancer<SampleModel, SampleInstr
 
     @Override
     public AdvancedResult<SampleModel, SampleTrigger> advance(AdvanceRequest<SampleModel, SampleInstruction> advanceRequest) {
-        return new AdvancedResult<>(new TriggerBehavior<>(SampleTrigger.DELIVER));
+        return new AdvancedResult<>(new TriggerBehavior<>(SampleTrigger.DELIVER, null, "express:" + advanceRequest.getMessage()));
     }
 }

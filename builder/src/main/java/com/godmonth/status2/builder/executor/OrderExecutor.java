@@ -52,11 +52,20 @@ public @interface OrderExecutor {
     String transactionOperationsRef() default "";
 
     /**
-     * 默认根据类型获得
+     * EntityManager或者EntityManagerFactory的beanName,默认根据类型获得.
+     * 必须和transactionOperationsRef属于同一个数据源
      *
      * @return
      */
     String entityManagerRef() default "";
+
+    /**
+     * 保存跃迁记录的beanName,类型是Merger&lt;TransitionRecord&gt;,和跃迁在同一个事务内执行.
+     * 默认不记录
+     *
+     * @return
+     */
+    String transitionRecordMergerRef() default "";
 
     /**
      * 状态机器定义资源路径

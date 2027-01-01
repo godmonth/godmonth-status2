@@ -25,20 +25,21 @@ godmonth-status2 是一个基于注解的订单状态机框架。业务方只需
 
 ### 1.2 跃迁是事务性的
 
-Advancer 返回触发器之后，框架执行一次**跃迁**（`transit`）。跃迁在**同一个事务**里完成三件事：
+Advancer 返回触发器之后，框架执行一次**跃迁**（`transit`）。跃迁在**同一个事务**里完成下面几件事：
 
 1. 按 JSON 定义算出下一个状态，写到模型上；
 2. 执行 `TransitionCallback`，写入这次跃迁附带的业务数据；
-3. merge 模型。
+3. merge 模型；
+4. 如果配置了跃迁记录，保存一条记录（见 4.11）。
 
-三步一起提交，或者一起回滚，不会出现"状态变了、业务数据没写进去"的情况。跃迁的事务边界只包住这三步：Advancer 的判断在事务之前，StatusEntry 在事务之后。
+这几步一起提交，或者一起回滚，不会出现"状态变了、业务数据没写进去"的情况。跃迁的事务边界只包住这几步：Advancer 的判断在事务之前，StatusEntry 在事务之后。
 
 ```mermaid
 flowchart LR
     A["Advancer.advance<br/>判断、调用下游"] --> T
     subgraph T["跃迁（一个事务）"]
         direction TB
-        T1["改状态"] --> T2["TransitionCallback<br/>写业务数据"] --> T3["merge 模型"]
+        T1["改状态"] --> T2["TransitionCallback<br/>写业务数据"] --> T3["merge 模型"] --> T4["保存跃迁记录<br/>（可选）"]
     end
     T --> E["StatusEntry<br/>通知、触发其他订单<br/>只执行一次"]
 ```
@@ -49,6 +50,7 @@ flowchart LR
 |---|---|---|
 | 查询下游结果、调用外部接口 | `Advancer.advance` | 在事务外，不长时间占用数据库事务；失败了下次推进重来 |
 | 写与这次跃迁绑定的业务数据（金额、时间、关联单据） | `TransitionCallback` | 与状态在同一个事务里，一起提交或回滚 |
+| 记录每次跃迁的触发器和前后状态 | `Merger<TransitionRecord>`（见 4.11） | 与状态在同一个事务里，对所有跃迁统一生效，不用每个 Advancer 各写一遍 |
 | 发通知、触发其他订单推进 | `StatusEntry` | 跃迁事务结束后执行，不影响跃迁本身；只执行一次，失败不会重来 |
 | 绕过框架直接改状态字段并保存 | 不要这样做 | 绕过了 JSON 定义和跃迁事务 |
 
@@ -314,7 +316,10 @@ public class PaymentOrderStatusMachineConfig {
 | `stateMachineAnalysisRef` | 否 | `StateMachineAnalysis` Bean 名 | 按类型取唯一 Bean；有多个状态机时必须填 |
 | `transactionOperationsRef` | 否 | 跃迁使用的事务模板 Bean 名 | 按类型取 `TransactionOperations` |
 | `entityManagerRef` | 否 | merge 使用的 `EntityManager` 或 `EntityManagerFactory` Bean 名 | 按类型取 `EntityManager` |
+| `transitionRecordMergerRef` | 否 | 保存跃迁记录的 `Merger<TransitionRecord>` Bean 名，见 4.11 | 不记录 |
 | `threadPoolRef` | 否 | 异步推进使用的线程池 Bean 名 | 每个执行器自建一个无界的 cached 线程池 |
+
+> `entityManagerRef` 和 `transactionOperationsRef` 必须属于同一个数据源，否则模型不在跃迁事务里。3.1 及之前的版本，`entityManagerRef` 指向 `EntityManagerFactory` 时，merge 不加入跃迁事务：模型正被当前会话管理时（开着 open-in-view 的 Web 请求里、外层事务里）状态仍能写入，模型是游离对象时（例如定时巡检查出来再推进）不会写入；之后的版本已修复。
 
 生产环境建议显式配置一个有界线程池：
 
@@ -350,7 +355,7 @@ public ExecutorService threadPool() {
 | `new AdvancedResult<>(triggerBehavior, NextOperation.ASYNC_ADVANCE)` | 跃迁后把后续推进交给线程池，当前调用立即返回 |
 | 抛出异常 | 异常抛给调用方；如果在跃迁之前抛出，订单状态不变 |
 
-`TriggerBehavior` 由触发器和一个可选的 `TransitionCallback` 组成。
+`TriggerBehavior` 由触发器、一个可选的 `TransitionCallback` 和一个可选的备注 `remark` 组成。`remark` 只用于跃迁记录，见 4.11。
 
 #### 示例一：不带指令的自动推进
 
@@ -572,6 +577,69 @@ public void patrol() {
 }
 ```
 
+### 4.11 保存跃迁记录（可选）
+
+需要留下每次跃迁的痕迹时，可以让框架在跃迁事务里交出一条 `TransitionRecord`（3.1 之后的版本提供）。表和实体由业务方自己定义，框架只提供数据：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `typeRef` | `String` | 对象类型。模型实现了 `TypeRefProvider` 就取 `getTypeRef()`，否则取模型类的全名 |
+| `modelId` | `String` | 模型的 JPA 主键，merge 之后取，首次入库的模型也有值 |
+| `previousStatus` | `String` | 跃迁前状态，枚举取 `name()` |
+| `triggerName` | `String` | 触发器，枚举取 `name()` |
+| `nextStatus` | `String` | 跃迁后状态，枚举取 `name()` |
+| `remark` | `String` | 备注，取自 `TriggerBehavior` 的 `remark`，没填时为 `null` |
+| `createTime` | `Instant` | 创建时间 |
+
+第一步，实现 `Merger<TransitionRecord>`，把它适配成自己的实体并保存。返回值框架不使用，原样返回即可：
+
+```java
+@Component("transitionRecordMerger")
+public class TransitionRecordMerger implements Merger<TransitionRecord> {
+
+    @Autowired
+    private TransitionLogRepository repository;
+
+    @Override
+    public TransitionRecord mergeInTx(TransitionRecord record) {
+        TransitionLog log = new TransitionLog();      // 自己的实体，主键自己生成
+        log.setTypeRef(record.typeRef());
+        log.setModelId(record.modelId());
+        log.setPreviousStatus(record.previousStatus());
+        log.setTriggerName(record.triggerName());
+        log.setNextStatus(record.nextStatus());
+        log.setRemark(record.remark());
+        log.setCreateTime(record.createTime());
+        repository.save(log);
+        return record;
+    }
+}
+```
+
+第二步，在 `@OrderExecutor` 上加 `transitionRecordMergerRef = "transitionRecordMerger"`。多个状态机可以共用同一个实现，写进同一张表。
+
+想说明这次为什么跃迁，就在构造 `TriggerBehavior` 时填上 `remark`；不需要 `TransitionCallback` 时第二个参数传 `null`：
+
+```java
+return new AdvancedResult<>(new TriggerBehavior<>(PaymentOrderTrigger.EXPIRE, null, "超过付款期限"));
+```
+
+类全名会随着类改名、换包而变化。想让历史记录里的类型保持稳定，就让模型实现 `TypeRefProvider`：
+
+```java
+public class PaymentOrder implements TypeRefProvider {
+    @Override
+    public String getTypeRef() {
+        return "PAYMENT_ORDER";
+    }
+}
+```
+
+- 记录与状态在同一个事务里：保存记录抛异常，跃迁也会回滚。记录表要和模型在同一个数据源，不要在实现里另开事务（`REQUIRES_NEW`）；
+- 框架不检查也不截断 `remark`。内容可能超过列宽时（例如异常信息），在实现里先截断，否则保存失败会让跃迁一起回滚；
+- 实体的 JPA 注解标在 getter 上时，`getTypeRef()` 要加 `@Transient`，否则会被当成数据库列；标在字段上则不用；
+- 手动装配 `TxStatusTransitorImpl` 时，除了 `transitionRecordMerger`，还要设置 `modelIdFunction`（例如 `PaymentOrder::getId`）。
+
 ---
 
 ## 5. 进阶：在自己的事务中直接跃迁
@@ -678,6 +746,7 @@ src/main/resources/json/status-machine-payment-order.json
 - [ ] 编写配置类：`@OrderExecutor` + `StateMachineAnalysis` Bean，配置线程池
 - [ ] 每个非终态都有 Advancer 负责推进，条件不满足时返回 `null`
 - [ ] 与跃迁绑定的数据写在 `TransitionCallback` 里
+- [ ] 需要跃迁记录时，实现 `Merger<TransitionRecord>` 并配置 `transitionRecordMergerRef`
 - [ ] StatusEntry 只有一次执行机会，只做失败后有别的途径补上的事
 - [ ] 领域服务在事务外调用 `execute` / `executeAsync2`
 - [ ] 配置定时巡检

@@ -15,6 +15,7 @@ package "builder" {
     stateMachineAnalysisRef : String
     transactionOperationsRef : String
     entityManagerRef : String
+    transitionRecordMergerRef : String
     threadPoolRef : String
   }
   class OrderExecutorBeanDefinitionRegistrar {
@@ -62,12 +63,23 @@ package "transitor-tx" {
   interface TxStatusTransitor
   interface StatusEntry
   interface Merger
+  class "TransitionRecord" as TransitionRecord <<record>> {
+    typeRef : String
+    modelId : String
+    previousStatus : String
+    triggerName : String
+    nextStatus : String
+    remark : String
+    createTime : Instant
+  }
   class "TxStatusTransitorImpl<MODEL, STATUS, TRIGGER>" as TxStatusTransitorImpl {
     # modelAnalysis : ModelAnalysis
     # statusTransitor : StatusTransitor
     # statusEntryListFunction : Function<STATUS, List<StatusEntry>>
     # transactionOperations : TransactionOperations
-    # modelMerger : Merger
+    # modelMerger : Merger<MODEL>
+    # transitionRecordMerger : Merger<TransitionRecord>
+    # modelIdFunction : Function<MODEL, Object>
     + transit(MODEL, TriggerBehavior) : MODEL
     # beforeChange(MODEL, TRIGGER) : STATUS
     # afterChange(TransitedResult) : void
@@ -91,6 +103,12 @@ package "transitor-core" {
     - config : Map<String, Map<String, String>>
     - statusClass : Class<STATUS>
     + transit(STATUS, TRIGGER) : STATUS
+  }
+}
+
+package "annotations" {
+  interface TypeRefProvider {
+    + getTypeRef() : String
   }
 }
 
@@ -137,7 +155,9 @@ DefaultOrderExecutor --> "1" TxStatusTransitor
 DefaultOrderExecutor --> "1" ModelAnalysis
 TxStatusTransitorImpl --> "1" StatusTransitor
 TxStatusTransitorImpl --> "*" StatusEntry : 按状态分组
-TxStatusTransitorImpl --> "1" Merger
+TxStatusTransitorImpl --> "1..2" Merger : 模型；跃迁记录（可选）
+TxStatusTransitorImpl ..> TransitionRecord : <<create>>
+TxStatusTransitorImpl ..> TypeRefProvider : 模型实现时取 typeRef
 TxStatusTransitorImpl --> "1" ModelAnalysis
 StateMachineAnalysis --> "1" ModelAnalysis
 

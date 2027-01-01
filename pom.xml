@@ -5,7 +5,7 @@
 
     <groupId>com.godmonth.status2</groupId>
     <artifactId>status-parent</artifactId>
-    <version>3.1.1-SNAPSHOT</version>
+    <version>3.1.1-transition-record-SNAPSHOT</version>
     <url>https://github.com/godmonth/godmonth-status2</url>
     <packaging>pom</packaging>
     <name>godmonth status2</name>
@@ -34,7 +34,7 @@
     </modules>
     <developers>
         <developer>
-            <email>link2people@126.com</email>
+            <email>link2opensource@126.com</email>
         </developer>
     </developers>
     <licenses>
@@ -293,7 +293,6 @@
                                     <goal>sign</goal>
                                 </goals>
                                 <configuration>
-                                    <executable>C:\Program Files\GnuPG\bin\gpg.exe</executable>
                                     <keyname>71C627F2BFEA01FC</keyname>
                                 </configuration>
                             </execution>
