@@ -100,7 +100,7 @@ public class TxStatusTransitorImpl<MODEL, STATUS, TRIGGER>
             }
             MODEL mergedModelInTx = modelMerger.mergeInTx(model);
             if (transitionRecordMerger != null) {
-                transitionRecordMerger.mergeInTx(createTransitionRecord(mergedModelInTx, previousStatus, nextStatus));
+                transitionRecordMerger.mergeInTx(createTransitionRecord(mergedModelInTx, previousStatus, nextStatus, triggerBehavior.getRemark()));
             }
             return new TransitedResult(mergedModelInTx, accessory);
         });
@@ -122,12 +122,12 @@ public class TxStatusTransitorImpl<MODEL, STATUS, TRIGGER>
     /**
      * @param mergedModel merge之后的模型，首次入库的模型此时才有id
      */
-    private TransitionRecord createTransitionRecord(MODEL mergedModel, STATUS previousStatus, STATUS nextStatus) {
+    private TransitionRecord createTransitionRecord(MODEL mergedModel, STATUS previousStatus, STATUS nextStatus, String remark) {
         Validate.notNull(modelIdFunction, "modelIdFunction is required when transitionRecordMerger is set");
         Object modelId = modelIdFunction.apply(mergedModel);
         Validate.notNull(modelId, "modelId is null");
         String typeRef = mergedModel instanceof TypeRefProvider provider ? provider.getTypeRef() : modelAnalysis.getModelClass().getName();
-        return new TransitionRecord(typeRef, modelId.toString(), statusToString(previousStatus), statusToString(nextStatus), Instant.now());
+        return new TransitionRecord(typeRef, modelId.toString(), statusToString(previousStatus), statusToString(nextStatus), remark, Instant.now());
     }
 
     private static String statusToString(Object status) {

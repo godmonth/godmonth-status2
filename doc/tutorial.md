@@ -355,7 +355,7 @@ public ExecutorService threadPool() {
 | `new AdvancedResult<>(triggerBehavior, NextOperation.ASYNC_ADVANCE)` | 跃迁后把后续推进交给线程池，当前调用立即返回 |
 | 抛出异常 | 异常抛给调用方；如果在跃迁之前抛出，订单状态不变 |
 
-`TriggerBehavior` 由触发器和一个可选的 `TransitionCallback` 组成。
+`TriggerBehavior` 由触发器、一个可选的 `TransitionCallback` 和一个可选的备注 `remark` 组成。`remark` 只用于跃迁记录，见 4.11。
 
 #### 示例一：不带指令的自动推进
 
@@ -587,6 +587,7 @@ public void patrol() {
 | `modelId` | `String` | 模型的 JPA 主键，merge 之后取，首次入库的模型也有值 |
 | `previousStatus` | `String` | 跃迁前状态，枚举取 `name()` |
 | `nextStatus` | `String` | 跃迁后状态，枚举取 `name()` |
+| `remark` | `String` | 备注，取自 `TriggerBehavior` 的 `remark`，没填时为 `null` |
 | `createTime` | `Instant` | 创建时间 |
 
 第一步，实现 `Merger<TransitionRecord>`，把它适配成自己的实体并保存。返回值框架不使用，原样返回即可：
@@ -605,6 +606,7 @@ public class TransitionRecordMerger implements Merger<TransitionRecord> {
         log.setModelId(record.modelId());
         log.setPreviousStatus(record.previousStatus());
         log.setNextStatus(record.nextStatus());
+        log.setRemark(record.remark());
         log.setCreateTime(record.createTime());
         repository.save(log);
         return record;
@@ -613,6 +615,12 @@ public class TransitionRecordMerger implements Merger<TransitionRecord> {
 ```
 
 第二步，在 `@OrderExecutor` 上加 `transitionRecordMergerRef = "transitionRecordMerger"`。多个状态机可以共用同一个实现，写进同一张表。
+
+想说明这次为什么跃迁，就在构造 `TriggerBehavior` 时填上 `remark`；不需要 `TransitionCallback` 时第二个参数传 `null`：
+
+```java
+return new AdvancedResult<>(new TriggerBehavior<>(PaymentOrderTrigger.EXPIRE, null, "超过付款期限"));
+```
 
 类全名会随着类改名、换包而变化。想让历史记录里的类型保持稳定，就让模型实现 `TypeRefProvider`：
 
@@ -626,6 +634,7 @@ public class PaymentOrder implements TypeRefProvider {
 ```
 
 - 记录与状态在同一个事务里：保存记录抛异常，跃迁也会回滚。记录表要和模型在同一个数据源，不要在实现里另开事务（`REQUIRES_NEW`）；
+- 框架不检查也不截断 `remark`。内容可能超过列宽时（例如异常信息），在实现里先截断，否则保存失败会让跃迁一起回滚；
 - 实体的 JPA 注解标在 getter 上时，`getTypeRef()` 要加 `@Transient`，否则会被当成数据库列；标在字段上则不用；
 - 手动装配 `TxStatusTransitorImpl` 时，除了 `transitionRecordMerger`，还要设置 `modelIdFunction`（例如 `PaymentOrder::getId`）。
 

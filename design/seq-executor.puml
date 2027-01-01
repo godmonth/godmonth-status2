@@ -62,7 +62,7 @@ loop 直到 break
     Tx -> Merger : mergeInTx(model)
     Merger --> Tx : mergedModel
     opt 配置了 transitionRecordMerger
-      Tx -> RecordMerger : mergeInTx(TransitionRecord{typeRef, modelId, previousStatus, nextStatus, createTime})\n适配成业务实体并保存，抛异常时跃迁一起回滚
+      Tx -> RecordMerger : mergeInTx(TransitionRecord{typeRef, modelId, previousStatus, nextStatus, remark, createTime})\n适配成业务实体并保存，抛异常时跃迁一起回滚
     end
   end
   Tx -> MA : getStatus(mergedModel)

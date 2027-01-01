@@ -32,5 +32,7 @@ public class SampleTransitionLog {
 
     private String nextStatus;
 
+    private String remark;
+
     private Instant createTime;
 }

@@ -16,6 +16,7 @@ import org.springframework.transaction.support.TransactionOperations;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -43,7 +44,7 @@ public class TransitionRecordMergerTest {
 
         Assertions.assertEquals(1, records.size());
         TransitionRecord record = records.get(0);
-        Assertions.assertEquals(new TransitionRecord(SampleModel.class.getName(), "7", "CREATED", "PAID", record.createTime()), record);
+        Assertions.assertEquals(new TransitionRecord(SampleModel.class.getName(), "7", "CREATED", "PAID", null, record.createTime()), record);
         Assertions.assertFalse(record.createTime().isBefore(start));
     }
 
@@ -56,6 +57,19 @@ public class TransitionRecordMergerTest {
         transitor.transit(init(new TypeRefModel()), new TriggerBehavior<>(SampleTrigger.PAY));
 
         Assertions.assertEquals("SAMPLE", records.get(0).typeRef());
+    }
+
+    @Test
+    public void recordCarriesRemark() {
+        TxStatusTransitorImpl<SampleModel, SampleStatus, SampleTrigger> transitor = createTransitor();
+        transitor.setTransitionRecordMerger(this::record);
+        transitor.setModelIdFunction(SampleModel::getId);
+
+        transitor.transit(init(new SampleModel()), new TriggerBehavior<>(SampleTrigger.PAY, null, "constructor"));
+        transitor.transit(init(new SampleModel()), TriggerBehavior.<SampleTrigger, SampleModel>builder().trigger(SampleTrigger.PAY).remark("builder").build());
+        transitor.transit(init(new SampleModel()), new TriggerBehavior<>(SampleTrigger.PAY, model -> null));
+
+        Assertions.assertEquals(Arrays.asList("constructor", "builder", null), records.stream().map(TransitionRecord::remark).toList());
     }
 
     @Test

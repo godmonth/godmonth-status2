@@ -68,6 +68,7 @@ package "transitor-tx" {
     modelId : String
     previousStatus : String
     nextStatus : String
+    remark : String
     createTime : Instant
   }
   class "TxStatusTransitorImpl<MODEL, STATUS, TRIGGER>" as TxStatusTransitorImpl {

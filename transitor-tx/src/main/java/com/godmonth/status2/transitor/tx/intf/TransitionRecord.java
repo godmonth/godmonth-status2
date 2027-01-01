@@ -9,9 +9,10 @@ import java.time.Instant;
  * @param modelId        对象id
  * @param previousStatus 跃迁前状态，枚举取name()
  * @param nextStatus     跃迁后状态，枚举取name()
+ * @param remark         备注，取自 {@link TriggerBehavior}的remark，没有填写时为null
  * @param createTime     创建时间
  * @author shenyue
  */
 public record TransitionRecord(String typeRef, String modelId, String previousStatus, String nextStatus,
-                               Instant createTime) {
+                               String remark, Instant createTime) {
 }
