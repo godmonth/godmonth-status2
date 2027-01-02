@@ -26,7 +26,7 @@ public class SampleTransitionLog {
 
     private String typeRef;
 
-    private String modelId;
+    private Long modelId;
 
     private String previousStatus;
 

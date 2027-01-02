@@ -6,6 +6,7 @@ import com.godmonth.status2.test.sample.domain.SampleModel;
 import com.godmonth.status2.test.sample.domain.SampleStatus;
 import com.godmonth.status2.test.sample.machine.trigger.SampleTrigger;
 import com.godmonth.status2.transitor.core.impl.SimpleStatusTransitor;
+import com.godmonth.status2.transitor.tx.impl.Merger;
 import com.godmonth.status2.transitor.tx.impl.TxStatusTransitorImpl;
 import com.godmonth.status2.transitor.tx.intf.TransitionRecord;
 import com.godmonth.status2.transitor.tx.intf.TriggerBehavior;
@@ -26,7 +27,12 @@ import java.util.List;
  */
 public class TransitionRecordMergerTest {
 
-    private List<TransitionRecord> records;
+    private List<TransitionRecord<Long>> records;
+
+    private final Merger<TransitionRecord<Long>> recordMerger = record -> {
+        records.add(record);
+        return record;
+    };
 
     @BeforeEach
     public void prepare() {
@@ -36,22 +42,22 @@ public class TransitionRecordMergerTest {
     @Test
     public void recordUsesClassNameByDefault() {
         TxStatusTransitorImpl<SampleModel, SampleStatus, SampleTrigger> transitor = createTransitor();
-        transitor.setTransitionRecordMerger(this::record);
+        transitor.setTransitionRecordMerger(recordMerger);
         transitor.setModelIdFunction(SampleModel::getId);
 
         Instant start = Instant.now();
         transitor.transit(init(new SampleModel()), new TriggerBehavior<>(SampleTrigger.PAY));
 
         Assertions.assertEquals(1, records.size());
-        TransitionRecord record = records.get(0);
-        Assertions.assertEquals(new TransitionRecord(SampleModel.class.getName(), "7", "CREATED", "PAY", "PAID", null, record.createTime()), record);
+        TransitionRecord<Long> record = records.get(0);
+        Assertions.assertEquals(new TransitionRecord<>(SampleModel.class.getName(), 7L, "CREATED", "PAY", "PAID", null, record.createTime()), record);
         Assertions.assertFalse(record.createTime().isBefore(start));
     }
 
     @Test
     public void recordUsesTypeRefProvider() {
         TxStatusTransitorImpl<SampleModel, SampleStatus, SampleTrigger> transitor = createTransitor();
-        transitor.setTransitionRecordMerger(this::record);
+        transitor.setTransitionRecordMerger(recordMerger);
         transitor.setModelIdFunction(SampleModel::getId);
 
         transitor.transit(init(new TypeRefModel()), new TriggerBehavior<>(SampleTrigger.PAY));
@@ -62,7 +68,7 @@ public class TransitionRecordMergerTest {
     @Test
     public void recordCarriesRemark() {
         TxStatusTransitorImpl<SampleModel, SampleStatus, SampleTrigger> transitor = createTransitor();
-        transitor.setTransitionRecordMerger(this::record);
+        transitor.setTransitionRecordMerger(recordMerger);
         transitor.setModelIdFunction(SampleModel::getId);
 
         transitor.transit(init(new SampleModel()), new TriggerBehavior<>(SampleTrigger.PAY, null, "constructor"));
@@ -82,15 +88,50 @@ public class TransitionRecordMergerTest {
     @Test
     public void modelIdFunctionIsRequired() {
         TxStatusTransitorImpl<SampleModel, SampleStatus, SampleTrigger> transitor = createTransitor();
-        transitor.setTransitionRecordMerger(this::record);
+        transitor.setTransitionRecordMerger(recordMerger);
 
         NullPointerException exception = Assertions.assertThrows(NullPointerException.class, () -> transitor.transit(init(new SampleModel()), new TriggerBehavior<>(SampleTrigger.PAY)));
         Assertions.assertTrue(exception.getMessage().contains("modelIdFunction"));
     }
 
-    private TransitionRecord record(TransitionRecord record) {
-        records.add(record);
-        return record;
+    /**
+     * 主键类型不同的状态机共用一个Merger时,不声明具体的id类型
+     */
+    @Test
+    public void mergerCanAcceptAnyIdType() {
+        List<Object> modelIds = new ArrayList<>();
+        Merger<TransitionRecord<?>> anyIdMerger = record -> {
+            modelIds.add(record.modelId());
+            return record;
+        };
+        TxStatusTransitorImpl<SampleModel, SampleStatus, SampleTrigger> transitor = createTransitor();
+        transitor.setTransitionRecordMerger(anyIdMerger);
+
+        transitor.setModelIdFunction(SampleModel::getId);
+        transitor.transit(init(new SampleModel()), new TriggerBehavior<>(SampleTrigger.PAY));
+        transitor.setModelIdFunction(model -> "id-" + model.getId());
+        transitor.transit(init(new SampleModel()), new TriggerBehavior<>(SampleTrigger.PAY));
+
+        Assertions.assertEquals(List.of(7L, "id-7"), modelIds);
+    }
+
+    /**
+     * Merger声明的id类型和实际主键不一致,编译和装配都发现不了,跃迁时才失败
+     */
+    @Test
+    public void mismatchedIdTypeFailsTransition() {
+        List<String> modelIds = new ArrayList<>();
+        Merger<TransitionRecord<String>> stringIdMerger = record -> {
+            String modelId = record.modelId();
+            modelIds.add(modelId);
+            return record;
+        };
+        TxStatusTransitorImpl<SampleModel, SampleStatus, SampleTrigger> transitor = createTransitor();
+        transitor.setTransitionRecordMerger(stringIdMerger);
+        transitor.setModelIdFunction(SampleModel::getId);
+
+        Assertions.assertThrows(ClassCastException.class, () -> transitor.transit(init(new SampleModel()), new TriggerBehavior<>(SampleTrigger.PAY)));
+        Assertions.assertTrue(modelIds.isEmpty());
     }
 
     private static SampleModel init(SampleModel sampleModel) {

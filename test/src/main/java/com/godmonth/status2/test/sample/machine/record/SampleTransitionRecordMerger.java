@@ -13,13 +13,13 @@ import org.springframework.stereotype.Component;
  * @author shenyue
  */
 @Component("transitionRecordMerger")
-public class SampleTransitionRecordMerger implements Merger<TransitionRecord> {
+public class SampleTransitionRecordMerger implements Merger<TransitionRecord<Long>> {
 
     @Autowired
     private SampleTransitionLogRepository sampleTransitionLogRepository;
 
     @Override
-    public TransitionRecord mergeInTx(TransitionRecord record) {
+    public TransitionRecord<Long> mergeInTx(TransitionRecord<Long> record) {
         SampleTransitionLog log = new SampleTransitionLog();
         log.setTypeRef(record.typeRef());
         log.setModelId(record.modelId());

@@ -60,7 +60,8 @@ public @interface OrderExecutor {
     String entityManagerRef() default "";
 
     /**
-     * 保存跃迁记录的beanName,类型是Merger&lt;TransitionRecord&gt;,和跃迁在同一个事务内执行.
+     * 保存跃迁记录的beanName,类型是Merger&lt;TransitionRecord&lt;ID&gt;&gt;,和跃迁在同一个事务内执行.
+     * ID必须和模型的主键类型一致,不一致时启动不报错,第一次跃迁才抛异常并回滚.
      * 默认不记录
      *
      * @return

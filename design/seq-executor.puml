@@ -13,7 +13,7 @@ participant "TxStatusTransitorImpl" as Tx
 participant "StatusTransitor\n（SimpleStatusTransitor）" as ST
 participant "TransitionCallback\n（业务实现）" as CB
 participant "Merger" as Merger
-participant "Merger<TransitionRecord>\n（业务实现，可选）" as RecordMerger
+participant "Merger<TransitionRecord<ID>>\n（业务实现，可选）" as RecordMerger
 participant "StatusEntry\n（业务实现）" as Entry
 participant "线程池" as Pool
 

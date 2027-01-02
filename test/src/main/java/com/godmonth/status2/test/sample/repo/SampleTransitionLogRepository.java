@@ -9,6 +9,6 @@ import java.util.List;
 @Repository
 public interface SampleTransitionLogRepository extends CrudRepository<SampleTransitionLog, Long> {
 
-    List<SampleTransitionLog> findByModelIdOrderById(String modelId);
+    List<SampleTransitionLog> findByModelIdOrderById(Long modelId);
 
 }
