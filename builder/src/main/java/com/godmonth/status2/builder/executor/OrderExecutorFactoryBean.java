@@ -98,9 +98,9 @@ public class OrderExecutorFactoryBean implements FactoryBean<OrderExecutor>, App
         }
 
         final String transitionRecordMergerRef = (String) annotationAttributes.get("transitionRecordMergerRef");
-        Merger<TransitionRecord> transitionRecordMerger = null;
+        Merger<? extends TransitionRecord<?>> transitionRecordMerger = null;
         if (StringUtils.isNotBlank(transitionRecordMergerRef)) {
-            transitionRecordMerger = (Merger<TransitionRecord>) applicationContext.getBean(transitionRecordMergerRef);
+            transitionRecordMerger = (Merger<? extends TransitionRecord<?>>) applicationContext.getBean(transitionRecordMergerRef);
         }
 
         final String threadPoolRef = (String) annotationAttributes.get("threadPoolRef");
@@ -168,7 +168,7 @@ public class OrderExecutorFactoryBean implements FactoryBean<OrderExecutor>, App
      * @throws IOException
      * @throws ClassNotFoundException
      */
-    private TxStatusTransitor txStatusTransitor(AutowireCapableBeanFactory beanFactory, EntityManager entityManager, TransactionOperations transactionOperations, StateMachineAnalysis analysis, Resource configResource, Set<String> entryPackages, Merger<TransitionRecord> transitionRecordMerger) throws IOException, ClassNotFoundException {
+    private TxStatusTransitor txStatusTransitor(AutowireCapableBeanFactory beanFactory, EntityManager entityManager, TransactionOperations transactionOperations, StateMachineAnalysis analysis, Resource configResource, Set<String> entryPackages, Merger<? extends TransitionRecord<?>> transitionRecordMerger) throws IOException, ClassNotFoundException {
         Function function = JsonDefinitionBuilder.builder().resource(configResource).statusClass(analysis.getModelAnalysis().getStatusClass()).triggerClass(analysis.getModelAnalysis().getTriggerClass()).build();
         final SimpleStatusTransitor simpleStatusTransitor = new SimpleStatusTransitor(function);
         List<Pair<Object, StatusEntry>> statusEntryList = StatusEntryBindingListBuilder.builder().classLoader(classLoader).autowireCapableBeanFactory(beanFactory).packageNames(entryPackages).bindingKeyFunction(analysis.getBindingKeyFunction()).build();

@@ -78,6 +78,6 @@ public class TransitionRecordEntityManagerFactoryTest {
 
     private void assertState(Long modelId, SampleStatus expectedStatus, int expectedRecords) {
         Assertions.assertEquals(expectedStatus, sampleModelRepository.findById(modelId).orElseThrow().getStatus());
-        Assertions.assertEquals(expectedRecords, sampleTransitionLogRepository.findByModelIdOrderById(modelId.toString()).size());
+        Assertions.assertEquals(expectedRecords, sampleTransitionLogRepository.findByModelIdOrderById(modelId).size());
     }
 }

@@ -63,9 +63,9 @@ package "transitor-tx" {
   interface TxStatusTransitor
   interface StatusEntry
   interface Merger
-  class "TransitionRecord" as TransitionRecord <<record>> {
+  class "TransitionRecord<ID>" as TransitionRecord <<record>> {
     typeRef : String
-    modelId : String
+    modelId : ID
     previousStatus : String
     triggerName : String
     nextStatus : String
@@ -78,7 +78,7 @@ package "transitor-tx" {
     # statusEntryListFunction : Function<STATUS, List<StatusEntry>>
     # transactionOperations : TransactionOperations
     # modelMerger : Merger<MODEL>
-    # transitionRecordMerger : Merger<TransitionRecord>
+    # transitionRecordMerger : Merger<TransitionRecord<ID>>
     # modelIdFunction : Function<MODEL, Object>
     + transit(MODEL, TriggerBehavior) : MODEL
     # beforeChange(MODEL, TRIGGER) : STATUS

@@ -69,7 +69,7 @@ public class TransitionRecordTest {
         sampleModel = execute(sampleModel, SampleInstruction.EVALUATE, "5");
         Assertions.assertEquals(SampleStatus.EVALUATED, sampleModel.getStatus());
 
-        List<SampleTransitionLog> logs = sampleTransitionLogRepository.findByModelIdOrderById(sampleModel.getId().toString());
+        List<SampleTransitionLog> logs = sampleTransitionLogRepository.findByModelIdOrderById(sampleModel.getId());
         Assertions.assertEquals(List.of("CREATED-PAY->PAID", "PAID-DELIVER->DELIVERED", "DELIVERED-EVALUATE->EVALUATED"),
                 logs.stream().map(log -> log.getPreviousStatus() + "-" + log.getTriggerName() + "->" + log.getNextStatus()).toList());
         Assertions.assertEquals(Arrays.asList(null, "express:yunda", null), logs.stream().map(SampleTransitionLog::getRemark).toList());

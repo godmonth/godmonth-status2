@@ -46,9 +46,10 @@ public class TxStatusTransitorImpl<MODEL, STATUS, TRIGGER>
     protected Merger<MODEL> modelMerger;
 
     /**
-     * 保存跃迁记录，与模型在同一个事务内。为空时不记录
+     * 保存跃迁记录，与模型在同一个事务内。为空时不记录。
+     * 记录的id类型必须和modelIdFunction返回的类型一致，不一致时取modelId会抛ClassCastException，跃迁回滚
      */
-    protected Merger<TransitionRecord> transitionRecordMerger;
+    protected Merger<? extends TransitionRecord<?>> transitionRecordMerger;
 
     /**
      * 取模型id，配置了transitionRecordMerger时必填
@@ -101,7 +102,7 @@ public class TxStatusTransitorImpl<MODEL, STATUS, TRIGGER>
             }
             MODEL mergedModelInTx = modelMerger.mergeInTx(model);
             if (transitionRecordMerger != null) {
-                transitionRecordMerger.mergeInTx(createTransitionRecord(mergedModelInTx, previousStatus, nextStatus, triggerBehavior));
+                mergeTransitionRecord(createTransitionRecord(mergedModelInTx, previousStatus, nextStatus, triggerBehavior));
             }
             return new TransitedResult(mergedModelInTx, accessory);
         });
@@ -123,12 +124,20 @@ public class TxStatusTransitorImpl<MODEL, STATUS, TRIGGER>
     /**
      * @param mergedModel merge之后的模型，首次入库的模型此时才有id
      */
-    private TransitionRecord createTransitionRecord(MODEL mergedModel, STATUS previousStatus, STATUS nextStatus, TriggerBehavior<TRIGGER, MODEL> triggerBehavior) {
+    private TransitionRecord<?> createTransitionRecord(MODEL mergedModel, STATUS previousStatus, STATUS nextStatus, TriggerBehavior<TRIGGER, MODEL> triggerBehavior) {
         Validate.notNull(modelIdFunction, "modelIdFunction is required when transitionRecordMerger is set");
         Object modelId = modelIdFunction.apply(mergedModel);
         Validate.notNull(modelId, "modelId is null");
         String typeRef = mergedModel instanceof TypeRefProvider provider ? provider.getTypeRef() : modelAnalysis.getModelClass().getName();
-        return new TransitionRecord(typeRef, modelId.toString(), asString(previousStatus), asString(triggerBehavior.getTrigger()), asString(nextStatus), triggerBehavior.getRemark(), Instant.now());
+        return new TransitionRecord<>(typeRef, modelId, asString(previousStatus), asString(triggerBehavior.getTrigger()), asString(nextStatus), triggerBehavior.getRemark(), Instant.now());
+    }
+
+    /**
+     * id类型由业务方的Merger声明，框架编译期不知道，只能强转
+     */
+    @SuppressWarnings("unchecked")
+    private void mergeTransitionRecord(TransitionRecord<?> transitionRecord) {
+        ((Merger<TransitionRecord<?>>) transitionRecordMerger).mergeInTx(transitionRecord);
     }
 
     private static String asString(Object value) {
